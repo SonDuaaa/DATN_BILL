@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/admin-layout.html}">
+<head>
+    <meta charset="UTF-8">
+    <title>Quản lý hóa đơn</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        /* === TIÊU ĐỀ TRANG === */
+        .page-title {
+            text-align: center;
+            color: #e63946; /* đỏ sang */
+            font-weight: 700;
+            font-size: 30px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 15px;
+            margin-bottom: 45px; /* tạo khoảng cách với form */
+            text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.15);
+        }
+
+        /* === CARD CHUNG === */
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+        }
+
+        /* === FORM TÌM KIẾM === */
+        .form-row .form-group label {
+            font-weight: 500;
+            color: #555;
+        }
+
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #dcdcdc;
+            transition: 0.2s;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 4px rgba(0,123,255,0.3);
+        }
+
+        /* === BUTTON === */
+        .btn {
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn i { margin-right: 5px; }
+
+        .btn-primary:hover { background-color: #0056b3; transform: translateY(-1px); }
+        .btn-secondary:hover { background-color: #6c757d; transform: translateY(-1px); }
+        .btn-success:hover { background-color: #218838; transform: translateY(-1px); }
+        .btn-info:hover { background-color: #117a8b; transform: translateY(-1px); }
+
+        /* === BỔ SUNG CSS CHO NÚT QUÉT QR (Màu tím nổi bật) === */
+        .btn-primary-scan {
+            color: #fff;
+            background-color: #6f42c1; /* Màu tím */
+            border-color: #6f42c1;
+        }
+
+        .btn-primary-scan:hover {
+            background-color: #5d35a5;
+            border-color: #5d35a5;
+            transform: translateY(-1px);
+        }
+        /* ========================================================= */
+
+        /* === BẢNG === */
+        table {
+            background: #fff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        thead {
+            background: #007bff;
+            color: #fff;
+        }
+
+        th, td {
+            vertical-align: middle !important;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* === BADGE TRẠNG THÁI === */
+        .badge-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
+            border-radius: 8px;
+            padding: 5px 10px;
+        }
+
+        /* === BUTTON THAO TÁC === */
+        .action-btn {
+            border: none;
+            background: none;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .action-btn:hover {
+            transform: scale(1.2);
+        }
+
+        /* === PHÂN TRANG === */
+        .pagination {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 15px;
+        }
+
+        .pagination .page-link {
+            border-radius: 6px;
+            color: #007bff;
+        }
+
+        .pagination .page-link:hover {
+            background: #007bff;
+            color: #fff;
+        }
+
+        /* === KHUNG FORM === */
+        .search-card {
+            background: #fefefe;
+            border-radius: 10px;
+            border: 1px solid #e3e3e3;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+
+<body>
+<div layout:fragment="content">
+
+    <h4 class="page-title">
+        <i class="fa-solid fa-file-invoice-dollar"></i> Quản lý hóa đơn
+    </h4>
+
+    <div class="card">
+        <input type="hidden" id="pageValue" th:value="${param.page}"/>
+        <input type="hidden" id="sortValue" th:value="${param.sort}"/>
+        <div class="search-card">
+            <form th:action="@{/admin/bill-list}" method="GET" id="form-search">
+                <div class="form-row">
+                    <div class="form-group col-md-2">
+                        <label for="maDinhDanh">Mã hóa đơn</label>
+                        <input type="text" class="form-control" id="maDinhDanh" name="maDinhDanh" placeholder="Mã hóa đơn" th:value="${maHoaDon}">
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="ngayTaoStart">Bắt đầu</label>
+                        <input type="date" class="form-control" id="ngayTaoStart" name="ngayTaoStart" th:value="${ngayTaoStart}">
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="ngayTaoEnd">Kết thúc</label>
+                        <input type="date" class="form-control" id="ngayTaoEnd" name="ngayTaoEnd" th:value="${ngayTaoEnd}">
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="trangThai">Trạng thái</label>
+                        <select class="form-select" id="trangThai" name="trangThai">
+                            <option value="">Tất cả</option>
+                            <option value="CHO_XAC_NHAN" th:selected="${trangThai == 'CHO_XAC_NHAN'}">Chờ xác nhận</option>
+                            <option value="CHO_LAY_HANG" th:selected="${trangThai == 'CHO_LAY_HANG'}">Chờ lấy hàng</option>
+                            <option value="CHO_GIAO_HANG" th:selected="${trangThai == 'CHO_GIAO_HANG'}">Chờ giao hàng</option>
+                            <option value="HOAN_THANH" th:selected="${trangThai == 'HOAN_THANH'}">Hoàn thành</option>
+                            <option value="HUY" th:selected="${trangThai == 'HUY'}">Hủy</option>
+                            <option value="TRA_HANG" th:selected="${trangThai == 'TRA_HANG'}">Trả hàng</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="loaiDon">Loại đơn</label>
+                        <select class="form-select" id="loaiDon" name="loaiDon">
+                            <option value="">Tất cả</option>
+                            <option value="OFFLINE" th:selected="${loaiDon == 'OFFLINE'}">Tại quầy</option>
+                            <option value="ONLINE" th:selected="${loaiDon == 'ONLINE'}">Trực tuyến</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-md-2">
+                        <label for="hoVaTen">Họ và tên</label>
+                        <input type="text" class="form-control" id="hoVaTen" name="hoVaTen" placeholder="Họ và tên" th:value="${hoVaTen}">
+                    </div>
+                </div>
+
+                <div class="form-row align-items-end">
+                    <div class="form-group col-md-2">
+                        <label for="soDienThoai">Số điện thoại</label>
+                        <input type="text" class="form-control" id="soDienThoai" name="soDienThoai" placeholder="Số điện thoại" th:value="${soDienThoai}">
+                    </div>
+                    <div class="form-group col-md-10 text-right">
+                        <button type="button" class="btn btn-primary-scan m-1" onclick="openQRScanner()"><i class="fa-solid fa-qrcode"></i> Quét QR</button>
+                        <button type="submit" class="btn btn-primary m-1"><i class="fa fa-search"></i> Tìm kiếm</button>
+                        <a th:href="@{/admin/bill-list}" class="btn btn-secondary m-1"><i class="fa fa-undo"></i> Hủy bỏ</a>
+                        <button type="button" class="btn btn-success m-1" onclick="exportToExcel()"><i class="fa fa-file-excel"></i> Xuất Excel</button>
+                        <a th:href="@{/admin/add-bill}" class="btn btn-info m-1"><i class="fa fa-plus"></i> Tạo hóa đơn</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="alert alert-success" role="alert" th:if="${message}">
+            <span th:text="${message}"></span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover border" style="cursor:pointer; font-size:14px" id="billTable">
+                <thead>
+                <tr>
+                    <th>Mã hóa đơn</th>
+                    <th>Mã đổi trả</th>
+                    <th>Họ và tên</th>
+                    <th>Số điện thoại</th>
+                    <th>Ngày đặt</th>
+                    <th>Tổng tiền</th>
+                    <th>Loại đơn</th>
+                    <th>Hình thức TT</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item:${items}" class="clickable-row" th:data-maHoaDon="${item.maHoaDon}">
+                    <td th:text="${item.maDinhDanh}"></td>
+                    <td>
+                        <a th:if="${item.maDoiTra != null and item.maDoiTra.length() > 0}" class="text-primary" th:href="@{'/admin-only/bill-return-detail-code/' + ${item.maDoiTra} }" th:text="${item.maDoiTra}"></a>
+                        <span th:unless="${item.maDoiTra != null and item.maDoiTra.length() > 0}">--</span>
+                    </td>
+                    <td th:text="${item.hoVaTen}"></td>
+                    <td th:text="${item.soDienThoai}"></td>
+                    <td th:text="${#temporals.format(item.ngayTao, 'dd-MM-yyyy HH:mm')}"></td>
+                    <td th:text="${#numbers.formatDecimal(item.tongTien, 0, 'POINT', 0, 'COMMA')}"></td>
+                    <td>
+                        <span th:text="${item.loaiDon == T(com.example.DATN2025.entity.enumClass.InvoiceType).OFFLINE ? 'Tại quầy' : 'Online'}"></span>
+                    </td>
+                    <td th:text="${item.hinhThucThanhToan}"></td>
+                    <td>
+                        <span th:classappend="${item.trangThai.name() == 'HOAN_THANH' ? 'text-success' : item.trangThai.name() == 'HUY' ? 'text-danger' : 'text-secondary'}" class="badge-status" th:text="${item.trangThai}"></span>
+                    </td>
+                    <td>
+                        <button class="action-btn text-primary" title="Cập nhật trạng thái"><i class="fa-solid fa-rotate-right"></i></button>
+                        <button class="action-btn text-danger" title="Hủy đơn"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            <ul class="pagination">
+                <li th:classappend="${items.hasPrevious() ? '' : 'disabled'}" class="page-item">
+                    <a th:href="@{/admin/bill-list(page=0)}" class="page-link"><i class="fas fa-angle-double-left"></i></a>
+                </li>
+                <li th:classappend="${items.hasPrevious() ? '' : 'disabled'}" class="page-item">
+                    <a th:href="@{/admin/bill-list(page=${items.number - 1})}" class="page-link"><i class="fas fa-angle-left"></i></a>
+                </li>
+                <li th:classappend="${items.hasNext() ? '' : 'disabled'}" class="page-item">
+                    <a th:href="@{/admin/bill-list(page=${items.number + 1})}" class="page-link"><i class="fas fa-angle-right"></i></a>
+                </li>
+                <li th:classappend="${items.hasNext() ? '' : 'disabled'}" class="page-item">
+                    <a th:href="@{/admin/bill-list(page=${items.totalPages - 1})}" class="page-link"><i class="fas fa-angle-double-right"></i></a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="qrScannerModalLabel">Quét Mã QR</h5>
+                <button type="button" class="close" onclick="$('#qrScannerModal').modal('hide');" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="reader" style="width: 100%"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="$('#qrScannerModal').modal('hide');">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.min.js"></script>
+<script>
+    let html5QrCode; // Khai báo biến global
+
+    // Hàm được gọi khi nhấn nút "Quét QR"
+    function openQRScanner() {
+        // KIỂM TRA LỖI NỀN TRƯỚC KHI CHẠY MODAL
+        if (typeof jQuery === 'undefined' || typeof $.fn.modal === 'undefined') {
+            console.error("Lỗi: jQuery hoặc Bootstrap Modal không được tải.");
+            alert("Lỗi: Chức năng quét QR không hoạt động. Vui lòng kiểm tra liên kết jQuery và Bootstrap JS.");
+            return;
+        }
+
+        // 1. Hiển thị Modal
+        $('#qrScannerModal').modal('show');
+
+        // 2. Khởi tạo và Bắt đầu Quét QR
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("reader");
+        }
+
+        const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+            // Xử lý kết quả quét thành công
+            Swal.fire({
+                title: "Quét thành công!",
+                text: `Mã hóa đơn: ${decodedText}`,
+                icon: "success",
+                showConfirmButton: false,
+                timer: 2000 // Tự động đóng sau 2 giây
+            });
+
+            // DỪNG CAMERA và ĐÓNG MODAL
+            html5QrCode.stop().then((ignore) => {
+                $('#qrScannerModal').modal('hide');
+            }).catch((err) => {
+                console.error("Lỗi dừng camera:", err);
+            });
+
+            // TODO: Bổ sung logic nghiệp vụ ở đây
+            // Điền mã quét vào trường tìm kiếm để dễ dàng tìm kiếm hoặc chuyển hướng tạo hóa đơn
+            document.getElementById("maDinhDanh").value = decodedText;
+            document.getElementById("form-search").submit(); // Tự động tìm kiếm
+        };
+
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        // Kiểm tra xem camera đã chạy chưa trước khi khởi động
+        if (!html5QrCode.isScanning) {
+            html5QrCode.start(
+                { facingMode: "environment" }, // Ưu tiên camera sau
+                config,
+                qrCodeSuccessCallback
+            ).catch((err) => {
+                Swal.fire({
+                    title: "Lỗi Camera",
+                    text: "Không tìm thấy camera hoặc lỗi truy cập. Vui lòng kiểm tra quyền truy cập camera.",
+                    icon: "error"
+                });
+                console.error("Lỗi khởi tạo camera:", err);
+                $('#qrScannerModal').modal('hide'); // Đóng Modal nếu có lỗi
+            });
+        }
+    }
+
+    // Đảm bảo dừng camera khi Modal đóng (để tránh lỗi camera vẫn chạy ngầm)
+    $('#qrScannerModal').on('hidden.bs.modal', function (e) {
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().catch((err) => {
+                console.error("Lỗi dừng camera khi đóng modal:", err);
+            });
+        }
+    });
+
+
+    function exportToExcel() {
+        var page = document.getElementById("pageValue").value;
+        var sort = document.getElementById("sortValue").value;
+        var ngayTaoStart = document.getElementById("ngayTaoStart").value;
+        var ngayTaoEnd = document.getElementById("ngayTaoEnd").value;
+
+        Swal.fire({
+            title: "Xác nhận ?",
+            text: "Xác nhận export file excel ?",
+            icon: "warning",
+            buttons: true,
+            dangerMode: true,
+        })
+            .then((willDelete) => {
+                if (willDelete) {
+                    var exportUrl = `/admin/export-bill?page=${page}&sort=${sort}&ngayTaoStart=${ngayTaoStart}&ngayTaoEnd=${ngayTaoEnd}`;
+                    window.location.href = exportUrl;
+                }
+            });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="'Hóa đơn: ' + ${bill.code}">Hóa đơn</title> <style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: #333;
+    }
+    .invoice-box {
+        max-width: 800px;
+        margin: auto;
+        border: 1px solid #ddd;
+        padding: 20px;
+    }
+    .invoice-box table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+    .invoice-box .heading td {
+        background: #f7f7f7;
+        border-bottom: 1px solid #ddd;
+        font-weight: bold;
+        padding: 8px 5px;
+    }
+    .invoice-box .item td {
+        border-bottom: 1px solid #eee;
+        padding: 5px;
+    }
+    .invoice-box .total-row td {
+        border-top: 2px solid #333;
+        font-weight: bold;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+    @media print {
+        .invoice-box {
+            box-shadow: none;
+            border: none;
+            padding: 0;
+        }
+        body {
+            padding: 0;
+        }
+        .print-button {
+            display: none !important;
+        }
+    }
+</style>
+</head>
+<body onload="window.print()">
+<div class="invoice-box">
+    <h3 style="text-align: center; margin-bottom: 5px;">HÓA ĐƠN BÁN HÀNG</h3>
+    <div style="text-align: center; margin-bottom: 20px; font-size: 10px;">
+        <p style="margin: 2px 0;">Cửa Hàng: **FIVE SHOP**</p>
+        <p style="margin: 2px 0;">Địa chỉ: **Tòa nhà FPT Polytechnic, Cổng số 2, 13 P. Trịnh Văn Bô**</p>
+        <p style="margin: 2px 0;">SĐT: **012-345-6789**</p>
+    </div>
+
+    <table style="font-size: 11px; margin-bottom: 15px;">
+        <tr>
+            <td style="width: 50%; vertical-align: top;">
+                **Mã hóa đơn:** <span th:text="${bill.code}"></span><br> **Ngày tạo:** <span th:text="${#temporals.format(bill.createDate ?: bill.ngayTao, 'dd-MM-yyyy HH:mm')}"></span><br>
+                **Loại đơn:** <span th:if="${bill.invoiceType.name() == 'OFFLINE'}">Tại quầy</span> <span th:if="${bill.invoiceType.name() == 'ONLINE'}">Trực tuyến</span>
+            </td>
+            <td style="width: 50%; text-align: right; vertical-align: top;">
+                **Khách hàng:** <span th:text="${bill.customer.name ?: bill.hoVaTen ?: 'Khách lẻ'}"></span><br>
+                **Điện thoại:** <span th:text="${bill.customer.phoneNumber ?: bill.soDienThoai ?: 'N/A'}"></span><br>
+                **Địa chỉ giao hàng:** <span th:text="${bill.address ?: bill.diaChi ?: 'N/A'}"></span>
+            </td>
+        </tr>
+    </table>
+
+    <table cellpadding="0" cellspacing="0">
+        <tr class="heading">
+            <td style="width: 5%;">STT</td>
+            <td style="width: 40%;">Sản phẩm</td>
+            <td style="width: 15%; text-align: right;">Đơn giá</td>
+            <td style="width: 15%; text-align: center;">SL</td>
+            <td style="width: 25%; text-align: right;">Thành tiền</td>
+        </tr>
+
+        <tr class="item" th:each="detail, stat : ${billDetailProducts}">
+            <td th:text="${stat.index + 1}">1</td>
+            <td>
+                <span th:text="${detail.tenSanPham}"></span>
+                (Size: <span th:text="${detail.tenSize}"></span>, Màu: <span th:text="${detail.tenMau}"></span>)
+            </td>
+            <td style="text-align: right;" th:text="${#numbers.formatDecimal(detail.giaTien, 0, 'POINT', 0, 'COMMA')}">500,000</td>
+            <td style="text-align: center;" th:text="${detail.soLuong}">1</td>
+            <td style="text-align: right;" th:text="${#numbers.formatDecimal(detail.giaTien * detail.soLuong, 0, 'POINT', 0, 'COMMA')}">500,000</td>
+        </tr>
+    </table>
+
+    <table style="margin-top: 20px;">
+        <tr>
+            <td style="width: 60%;"></td>
+            <td style="width: 40%;">
+                <table style="font-size: 11px;">
+                    <tr>
+                        <td style="text-align: left; padding: 3px 0;">**Tổng tiền hàng:**</td>
+                        <td style="text-align: right; padding: 3px 0;" th:text="${#numbers.formatDecimal(bill.tongTien ?: 0, 0, 'POINT', 0, 'COMMA')}"></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: left; padding: 3px 0;">**Phí vận chuyển:**</td>
+                        <td style="text-align: right; padding: 3px 0;" th:text="${#numbers.formatDecimal(bill.phiShip ?: 0, 0, 'POINT', 0, 'COMMA')}"></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: left; padding: 3px 0;">**Giảm giá:**</td>
+                        <td style="text-align: right; color: red; padding: 3px 0;">
+                            -<span th:text="${#numbers.formatDecimal(bill.tongTienGiam ?: 0, 0, 'POINT', 0, 'COMMA')}"></span>
+                        </td>
+                    </tr>
+                    <tr class="total-row">
+                        <td style="text-align: left; padding: 5px 0;">**TỔNG THANH TOÁN:**</td>
+                        <td style="text-align: right; color: blue; padding: 5px 0;"
+                            th:with="thanhToan = ${(bill.tongTien ?: 0) - (bill.tongTienGiam ?: 0) + (bill.phiShip ?: 0)}"
+                            th:text="${#numbers.formatDecimal(thanhToan, 0, 'POINT', 0, 'COMMA')}"></td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <div style="margin-top: 30px; text-align: center; font-size: 11px;">
+        <p>Hình thức thanh toán: **<span th:text="${bill.paymentMethod}"></span>**</p> <p>Trạng thái: **<span th:text="${bill.status}"></span>**</p> <div style="display: flex; justify-content: space-around; margin-top: 40px; width: 100%;">
+        <div style="width: 30%; text-align: center;">
+            **Người bán hàng**
+            <div style="height: 50px;"></div>
+            (Ký, ghi rõ họ tên)
+        </div>
+        <div style="width: 30%; text-align: center;">
+            **Người mua hàng**
+            <div style="height: 50px;"></div>
+            (Ký, ghi rõ họ tên)
+        </div>
+    </div>
+
+        <p style="margin-top: 20px; font-weight: bold;">***Xin chân thành cảm ơn quý khách và hẹn gặp lại!***</p>
+    </div>
+</div>
+
+<div class="print-button" style="text-align: center; margin-top: 20px;">
+    <button onclick="window.print()" style="padding: 10px 20px; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 5px;">In Lại Hóa Đơn</button>
+</div>
+
+<script>
+</script>
+</body>
+</html>
